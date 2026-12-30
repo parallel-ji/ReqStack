@@ -1,0 +1,18 @@
+# 只发送构建所需的源码和清单，避免 COPY 将本机配置、附件、备份或报告写进镜像。
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!apps/*/package.json
+!apps/api/tsconfig.json
+!apps/api/prisma/schema.prisma
+!apps/api/src/**/*.ts
+!apps/web/index.html
+!apps/web/vite.config.mts
+!apps/web/src/**/*.ts
+!apps/web/src/**/*.tsx
+!apps/web/src/**/*.css
+!packages/*/package.json
+!packages/*/index.ts
+!tests/*.ts

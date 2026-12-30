@@ -1,0 +1,257 @@
+.pi-center {
+  max-width: 1240px;
+  min-width: 0;
+}
+.pi-center .ant-tabs-nav {
+  background: linear-gradient(180deg, #fff, #fbfcff);
+  padding-inline: 20px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  margin-bottom: 0;
+}
+.pi-center .ant-tabs-tab-btn,
+.pi-heading,
+.pi-heading h3,
+.pi-switches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pi-center .ant-tabs-tab-btn svg {
+  width: 17px;
+  height: 17px;
+}
+.pi-section,
+.pi-center .ai-providers-panel {
+  background: linear-gradient(180deg, #fff, #fafcff);
+  padding: 22px 24px;
+  margin-bottom: 16px;
+  border: 1px solid var(--rs-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-1);
+  min-width: 0;
+  overflow: hidden;
+}
+.pi-center .ai-providers-panel {
+  padding: 0;
+}
+.pi-center .ant-tabs-tabpane > :first-child {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.pi-heading,
+.pi-switches {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.pi-switches {
+  max-width: 650px;
+  align-items: flex-end;
+  margin: 16px 0 0;
+}
+.pi-heading h3,
+.pi-section h3,
+.pi-editor h3 {
+  font-size: 16px;
+  color: #182f51;
+  font-weight: 600;
+  margin: 0;
+}
+.pi-heading span:not(.ant-tag, .ant-btn span) {
+  color: #8290a6;
+  font-size: 13px;
+}
+.pi-section .pi-heading h3 span {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: var(--rs-blue-50);
+  border: 1px solid #d8e4fb;
+  color: var(--rs-blue-700);
+}
+.pi-section small,
+.pi-call small,
+.pi-action small {
+  display: block;
+  color: #687c94;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.pi-section td {
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
+.pi-section .ant-table-thead th {
+  color: #536580;
+  background: #f5f8fb;
+}
+.pi-filters {
+  margin: 0 0 16px;
+}
+.pi-filters .ant-select {
+  min-width: 135px;
+}
+.pi-call {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 12px 0;
+}
+.pi-editor .ant-alert,
+.pi-editor details,
+.pi-editor .ant-tag {
+  margin-bottom: 18px;
+}
+.pi-editor details summary {
+  cursor: pointer;
+  color: #2865d7;
+}
+.pi-editor pre,
+.pi-action pre {
+  background: #f4f7fb;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.pi-action {
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid #cdddf7;
+  border-radius: var(--r-md);
+  overflow-wrap: anywhere;
+}
+.pi-action .pi-heading {
+  margin: 0 0 6px;
+}
+.pi-diff {
+  white-space: pre-wrap;
+  padding: 14px 0;
+  color: #345db5;
+}
+.pi-diff del {
+  color: #64748b;
+}
+@media (max-width: 680px) {
+  .pi-section,
+  .pi-center .ai-config section {
+    padding: 16px 12px;
+  }
+  .pi-center .ant-tabs-nav {
+    padding-inline: 12px;
+  }
+  .pi-center .ant-tabs-extra-content {
+    display: none;
+  }
+  .pi-center .ant-tabs-tab + .ant-tabs-tab {
+    margin-left: 16px;
+  }
+  .pi-filters .ant-picker {
+    max-width: 270px;
+  }
+  .pi-section .ant-space {
+    max-width: 100%;
+  }
+  .pi-editor .ant-drawer-body {
+    padding: 16px;
+  }
+}
+.pi-center .ant-tabs-tabpane {
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  main:has(.pi-center) {
+    transition: none;
+  }
+  .pi-center {
+    max-width: 100%;
+  }
+  .pi-filters,
+  .pi-filters .ant-space-item,
+  .pi-filters .ant-input-search {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+.pi-init-model,
+.pi-init-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.pi-init-model {
+  background: var(--rs-blue-50);
+  border-radius: var(--r-md);
+  padding: 14px 16px;
+  margin: 18px 0 4px;
+  color: #1e4691;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pi-init-model span,
+.pi-init-row small,
+.pi-init-note {
+  color: #60718b;
+  font-size: 13px;
+}
+.pi-init-row {
+  padding: 16px 6px;
+  border-bottom: 1px solid #ebeff5;
+  color: #203756;
+}
+.pi-init-row svg {
+  color: #3466d8;
+  flex-shrink: 0;
+}
+.pi-init-row small {
+  display: block;
+  margin-top: 3px;
+}
+.pi-init-row .ant-tag {
+  margin: 0 0 0 auto;
+}
+.pi-init-note {
+  margin: 14px 0;
+  line-height: 1.7;
+}
+
+.pi-model-picker {
+  position: relative;
+}
+.pi-model-actions {
+  display: flex;
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  top: -2px;
+  align-items: center;
+}
+.pi-model-actions .ant-btn-text {
+  color: #60718b;
+}
+.pi-model-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+}
+.pi-model-option div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pi-model-option strong {
+  font-weight: 500;
+}
+.pi-model-option small {
+  display: block;
+  color: #667891;
+  font-size: 12px;
+  font-weight: 400;
+}
+.pi-model-option .ant-tag {
+  margin-inline-end: 0;
+}

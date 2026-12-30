@@ -1,0 +1,688 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            BigInt         @id @default(autoincrement())
+  username      String         @unique
+  name          String
+  email         String?        @unique
+  password      String?
+  active        Boolean        @default(true)
+  global        Boolean        @default(false)
+  session       Int            @default(1)
+  roles         RoleUser[]
+  domains       DomainUser[]
+  filters       Filter[]
+  participants  Participant[]
+  notifications Notification[]
+  identities    UserIdentity[]
+  tickets       LoginTicket[]
+
+  @@map("reqstack_user")
+}
+
+model Role {
+  code        String           @id
+  name        String           @unique
+  color       String?
+  sort        Int              @default(0)
+  active      Boolean          @default(true)
+  builtin     Boolean          @default(false)
+  users       RoleUser[]
+  permissions PermissionRole[]
+
+  @@map("reqstack_role")
+}
+
+model Permission {
+  code  String           @id
+  roles PermissionRole[]
+
+  @@map("reqstack_permission")
+}
+
+model Domain {
+  id           BigInt        @id @default(autoincrement())
+  name         String        @unique
+  users        DomainUser[]
+  requirements Requirement[]
+  active       Boolean       @default(true)
+
+  @@map("reqstack_business_domain")
+}
+
+model Tag {
+  id           BigInt           @id @default(autoincrement())
+  name         String           @unique
+  requirements RequirementTag[]
+  active       Boolean          @default(true)
+
+  @@map("reqstack_tag")
+}
+
+model RoleUser {
+  roleCode String
+  userId   BigInt
+  role     Role   @relation(fields: [roleCode], references: [code], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roleCode, userId])
+  @@index([userId])
+  @@map("reqstack_role_user")
+}
+
+model PermissionRole {
+  permissionCode String
+  roleCode       String
+  permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Cascade)
+  role           Role       @relation(fields: [roleCode], references: [code], onDelete: Cascade)
+
+  @@id([permissionCode, roleCode])
+  @@index([roleCode])
+  @@map("reqstack_permission_role")
+}
+
+model DomainUser {
+  domainId BigInt
+  userId   BigInt
+  domain   Domain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([domainId, userId])
+  @@index([userId])
+  @@map("reqstack_domain_user")
+}
+
+model RequirementTag {
+  requirementId BigInt
+  tagId         BigInt
+  requirement   Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  tag           Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([requirementId, tagId])
+  @@index([tagId])
+  @@map("reqstack_requirement_tag")
+}
+
+model Dictionary {
+  id       BigInt  @id @default(autoincrement())
+  delivery Boolean @default(false)
+  used     Boolean @default(false)
+  kind     String
+  code     String
+  name     String
+  color    String?
+  sort     Int     @default(0)
+  active   Boolean @default(true)
+
+  @@unique([kind, code])
+  @@unique([kind, name])
+  @@map("reqstack_dictionary_item")
+}
+
+model Config {
+  key   String @id
+  value Int
+
+  @@map("reqstack_system_config")
+}
+
+model Filter {
+  id       BigInt @id @default(autoincrement())
+  userId   BigInt
+  user     User   @relation(fields: [userId], references: [id])
+  name     String
+  criteria Json
+
+  @@unique([userId, name])
+  @@map("reqstack_saved_filter")
+}
+
+model Sequence {
+  day   String @id
+  count Int
+
+  @@map("reqstack_requirement_sequence")
+}
+
+model Requirement {
+  id                 BigInt         @id @default(autoincrement())
+  reqNo              String         @unique
+  title              String         @db.VarChar(300)
+  originalContent    String         @db.LongText
+  description        String?        @db.Text
+  goal               String?        @db.Text
+  remark             String?        @db.Text
+  domainId           BigInt?
+  domain             Domain?        @relation(fields: [domainId], references: [id])
+  type               String?
+  priority           String         @default("P2")
+  status             String         @default("PENDING")
+  isHeld             Boolean        @default(false)
+  holdReason         String?        @db.Text
+  completionType     String?
+  completionName     String?
+  countsAsDelivery   Boolean        @default(false)
+  source             String
+  externalId         String?
+  creator            String
+  creatorName        String
+  submitterId        BigInt?
+  submitterName      String?
+  ownerId            BigInt?
+  expectedOnlineDate String?
+  plannedOnlineDate  String?
+  deliveredAt        DateTime?
+  closedAt           DateTime?
+  nextFollowUpAt     String?
+  lastFollowUpAt     DateTime       @default(now())
+  businessFeedback   String?        @db.Text
+  feedbackAt         DateTime?
+  tasks              AiTask[]
+  evaluationSummary  String?        @db.Text
+  workload           Float?
+  risk               String?
+  riskDesc           String?        @db.Text
+  reason             String?        @db.Text
+  version            Int            @default(1)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  deletedAt          DateTime?
+  deletedBy          String?
+  tags               RequirementTag[]
+  participants       Participant[]
+  history            History[]
+  followUps          FollowUp[]
+  nextStep           String?        @db.Text
+  results            AgentResult[]
+  links              Link[]
+  attachments        Attachment[]
+  notifications      Notification[]
+
+  @@unique([creator, externalId])
+  @@index([domainId, status])
+  @@index([ownerId, status])
+  @@index([submitterId])
+  @@index([updatedAt, id])
+  @@index([createdAt])
+  @@index([deletedAt, status])
+  @@map("reqstack_requirement")
+}
+
+model Participant {
+  reqId       BigInt
+  userId      BigInt
+  kind        String
+  user        User        @relation(fields: [userId], references: [id])
+  requirement Requirement @relation(fields: [reqId], references: [id])
+
+  @@id([reqId, userId, kind])
+  @@map("reqstack_requirement_participant")
+}
+
+model History {
+  id          BigInt      @id @default(autoincrement())
+  reqId       BigInt
+  requirement Requirement @relation(fields: [reqId], references: [id])
+  actor       String
+  actorName   String
+  createdAt   DateTime    @default(now())
+  action      String
+  changes     Json
+
+  @@index([reqId, createdAt])
+  @@map("reqstack_requirement_history")
+}
+
+model FollowUp {
+  occurredOn     String         @db.VarChar(10)
+  ownerAt        BigInt?
+  domainAt       BigInt?
+  sharedAt       DateTime?
+  sharedBy       String?
+  attachments    Attachment[]
+  notifications  Notification[]
+  id             BigInt         @id @default(autoincrement())
+  reqId          BigInt
+  requirement    Requirement    @relation(fields: [reqId], references: [id])
+  actor          String
+  actorName      String
+  createdAt      DateTime       @default(now())
+  content        String         @db.Text
+  conclusion     String?        @db.Text
+  nextStep       String?        @db.Text
+  nextFollowUpAt String?
+
+  @@index([occurredOn, reqId])
+  @@index([reqId, createdAt])
+  @@map("reqstack_requirement_follow_up")
+}
+
+model Notification {
+  id          BigInt      @id @default(autoincrement())
+  userId      BigInt
+  user        User        @relation(fields: [userId], references: [id])
+  reqId       BigInt
+  requirement Requirement @relation(fields: [reqId], references: [id])
+  followUpId  BigInt
+  followUp    FollowUp    @relation(fields: [followUpId], references: [id])
+  actor       String
+  actorName   String
+  readAt      DateTime?
+  createdAt   DateTime    @default(now())
+
+  @@unique([userId, followUpId])
+  @@index([userId, readAt, createdAt])
+  @@index([reqId])
+  @@index([followUpId])
+  @@map("reqstack_notification")
+}
+
+model AgentResult {
+  id            BigInt      @id @default(autoincrement())
+  reqId         BigInt
+  requirement   Requirement @relation(fields: [reqId], references: [id])
+  actor         String
+  actorName     String
+  createdAt     DateTime    @default(now())
+  analysisId    String
+  sourceVersion Int
+  sourceDomain  BigInt?
+  business      Json?
+  payload       Json
+  adopted       Json?
+
+  @@unique([reqId, actor, analysisId])
+  @@index([reqId, createdAt])
+  @@map("reqstack_requirement_agent_result")
+}
+
+model Link {
+  id          BigInt      @id @default(autoincrement())
+  reqId       BigInt
+  requirement Requirement @relation(fields: [reqId], references: [id])
+  actor       String
+  actorName   String
+  createdAt   DateTime    @default(now())
+  ticket      String
+  url         String      @db.Text
+
+  @@index([reqId, createdAt])
+  @@map("reqstack_requirement_external_link")
+}
+
+model Attachment {
+  followUpId  BigInt?
+  followUp    FollowUp?   @relation(fields: [followUpId], references: [id], onDelete: Restrict)
+  audience    String      @default("INTERNAL")
+  id          BigInt      @id @default(autoincrement())
+  reqId       BigInt
+  requirement Requirement @relation(fields: [reqId], references: [id])
+  actor       String
+  actorName   String
+  createdAt   DateTime    @default(now())
+  filename    String
+  storageKey  String      @unique
+  size        Int
+  deletedAt   DateTime?
+
+  @@index([followUpId])
+  @@index([reqId, createdAt])
+  @@map("reqstack_requirement_attachment")
+}
+
+model Token {
+  id        BigInt   @id @default(autoincrement())
+  name      String
+  digest    String   @unique
+  scopes    Json
+  domains   Json
+  global    Boolean
+  expiresAt DateTime
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@map("reqstack_api_token")
+}
+
+model RequestLog {
+  id        BigInt   @id @default(autoincrement())
+  requestId String   @unique
+  actor     String?
+  method    String
+  path      String   @db.Text
+  status    Int
+  duration  Int
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("reqstack_api_request_log")
+}
+
+model Replay {
+  key    String @id
+  digest String
+  result Json
+
+  @@map("reqstack_idempotency")
+}
+
+model AiSettings {
+  id             Int      @id
+  enabled        Boolean
+  autoAnalyze    Boolean
+  timeoutSeconds Int
+  updatedAt      DateTime @updatedAt
+
+  @@map("reqstack_ai_settings")
+}
+
+model AiProvider {
+  models    AiModel[]
+  id        BigInt    @id @default(autoincrement())
+  type      String
+  name      String    @unique
+  enabled   Boolean   @default(false)
+  config    Json
+  secret    String?   @db.Text
+  tasks     AiTask[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("reqstack_ai_provider")
+}
+
+model AiTask {
+  plan          Json?
+  executions    AiRun[]
+  id            String      @id @db.VarChar(36)
+  reqId         BigInt
+  requirement   Requirement @relation(fields: [reqId], references: [id])
+  activeReqId   BigInt?     @unique
+  providerId    BigInt?
+  provider      AiProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  actor         String
+  sourceVersion Int
+  state         String
+  error         String?
+  runs          Json?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([reqId, createdAt])
+  @@index([state, updatedAt])
+  @@index([providerId])
+  @@map("reqstack_requirement_ai_task")
+}
+
+model AuthSettings {
+  id           Int      @id
+  localEnabled Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+
+  @@map("reqstack_auth_settings")
+}
+
+model AuthProvider {
+  id         BigInt         @id @default(autoincrement())
+  type       String
+  name       String         @unique
+  enabled    Boolean        @default(false)
+  sort       Int            @default(0)
+  config     Json
+  secret     String?        @db.Text
+  identities UserIdentity[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@map("reqstack_auth_provider")
+}
+
+model UserIdentity {
+  id          BigInt       @id @default(autoincrement())
+  userId      BigInt
+  providerId  BigInt
+  subject     String
+  email       String?
+  lastLoginAt DateTime?
+  createdAt   DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id])
+  provider    AuthProvider @relation(fields: [providerId], references: [id])
+
+  @@unique([providerId, subject])
+  @@unique([userId, providerId])
+  @@map("reqstack_user_identity")
+}
+
+model AuthRequest {
+  stateDigest String   @id
+  providerId  BigInt
+  nonce       String?
+  verifier    String
+  returnTo    String?  @db.VarChar(500)
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("reqstack_auth_request")
+}
+
+model LoginTicket {
+  digest     String   @id
+  userId     BigInt
+  providerId BigInt?
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("reqstack_login_ticket")
+}
+
+model AiModel {
+  id            BigInt     @id @default(autoincrement())
+  providerId    BigInt
+  provider      AiProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  modelKey      String     @db.VarChar(100)
+  name          String
+  supportsTools Boolean    @default(false)
+  enabled       Boolean    @default(true)
+  revision      Int        @default(1)
+  agents        AiAgent[]
+
+  @@unique([providerId, modelKey])
+  @@map("reqstack_ai_model")
+}
+
+model AiAgent {
+  id          BigInt        @id @default(autoincrement())
+  name        String        @unique
+  modelId     BigInt
+  model       AiModel       @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  instruction String        @db.Text
+  maxTurns    Int           @default(6)
+  maxCalls    Int           @default(8)
+  enabled     Boolean       @default(true)
+  revision    Int           @default(1)
+  tools       AiAgentTool[]
+  bindings    AiScene[]
+
+  @@map("reqstack_ai_agent")
+}
+
+model AiScene {
+  scene    String  @id
+  agentId  BigInt
+  agent    AiAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  enabled  Boolean @default(true)
+  revision Int     @default(1)
+
+  @@map("reqstack_ai_scene_binding")
+}
+
+model AiAgentTool {
+  agentId BigInt
+  toolId  BigInt
+  agent   AiAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  tool    AiTool  @relation(fields: [toolId], references: [id])
+
+  @@id([agentId, toolId])
+  @@map("reqstack_ai_agent_tool")
+}
+
+model AiMcpServer {
+  id          BigInt    @id @default(autoincrement())
+  name        String    @unique
+  endpoint    String    @db.VarChar(512)
+  authType    String
+  authHeader  String?
+  secret      String?   @db.Text
+  enabled     Boolean   @default(true)
+  revision    Int       @default(1)
+  lastCheckAt DateTime?
+  tools       AiTool[]
+
+  @@map("reqstack_ai_mcp_server")
+}
+
+model AiTool {
+  id          BigInt        @id @default(autoincrement())
+  toolKey     String        @unique
+  name        String
+  description String        @db.Text
+  serverId    BigInt?
+  server      AiMcpServer?  @relation(fields: [serverId], references: [id])
+  inputSchema Json
+  schemaHash  String
+  effect      String
+  permission  String
+  scenes      Json
+  domains     Json
+  enabled     Boolean       @default(false)
+  available   Boolean       @default(true)
+  revision    Int           @default(1)
+  agents      AiAgentTool[]
+
+  @@map("reqstack_ai_tool")
+}
+
+model AiRun {
+  id         BigInt       @id @default(autoincrement())
+  taskId     String?      @db.VarChar(36)
+  task       AiTask?      @relation(fields: [taskId], references: [id])
+  scene      String
+  actor      String
+  agentId    BigInt
+  modelId    BigInt
+  snapshot   Json
+  state      String
+  durationMs Int?
+  error      String?
+  createdAt  DateTime     @default(now())
+  calls      AiToolCall[]
+
+  @@unique([taskId, scene])
+  @@index([state, createdAt])
+  @@map("reqstack_ai_run")
+}
+
+model AiToolCall {
+  id         BigInt    @id @default(autoincrement())
+  runId      BigInt
+  run        AiRun     @relation(fields: [runId], references: [id])
+  toolId     BigInt
+  callKey    String    @unique
+  name       String
+  effect     String
+  state      String
+  durationMs Int?
+  createdAt  DateTime  @default(now())
+  action     AiAction?
+
+  @@map("reqstack_ai_tool_call")
+}
+
+model AiAction {
+  id            BigInt     @id @default(autoincrement())
+  callId        BigInt     @unique
+  call          AiToolCall @relation(fields: [callId], references: [id])
+  reqId         BigInt
+  sourceVersion Int
+  sourceDomain  BigInt?
+  payload       Json
+  digest        String
+  state         String
+  expiresAt     DateTime
+  decidedBy     String?
+  decidedAt     DateTime?
+  outcome       String?
+
+  @@index([reqId, state, expiresAt])
+  @@map("reqstack_ai_action")
+}
+
+model AiAudit {
+  id        BigInt   @id @default(autoincrement())
+  actor     String
+  action    String
+  target    String
+  createdAt DateTime @default(now())
+
+  @@map("reqstack_ai_audit")
+}
+
+model ReportSchedule {
+  id      BigInt   @id @default(autoincrement())
+  userId  BigInt
+  period  String
+  weekday Int
+  clock   String
+  filters Json
+  enabled Boolean  @default(true)
+  nextAt  DateTime
+  version Int      @default(1)
+
+  @@index([enabled, nextAt])
+  @@index([userId])
+  @@map("reqstack_report_schedule")
+}
+
+model Report {
+  id        BigInt           @id @default(autoincrement())
+  userId    BigInt
+  title     String
+  filters   Json
+  scopeKey  String           @db.Char(64)
+  slot      String?          @unique
+  state     String
+  error     String?
+  sources   Json
+  body      String           @db.LongText
+  version   Int              @default(1)
+  takenAt   DateTime         @default(now())
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  revisions ReportRevision[]
+
+  @@index([userId, scopeKey])
+  @@index([state, createdAt])
+  @@map("reqstack_work_report")
+}
+
+model ReportRevision {
+  reportId  BigInt
+  report    Report   @relation(fields: [reportId], references: [id])
+  version   Int
+  body      String   @db.LongText
+  createdAt DateTime @default(now())
+
+  @@id([reportId, version])
+  @@map("reqstack_report_revision")
+}

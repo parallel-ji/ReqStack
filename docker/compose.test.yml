@@ -1,0 +1,8 @@
+# 每轮测试使用独立的临时数据库，退出后不保留模型、字典或账号。
+services:
+  mysql:
+    environment:
+      MYSQL_DATABASE: reqstack_test
+    volumes:
+      - type: tmpfs
+        target: /var/lib/mysql

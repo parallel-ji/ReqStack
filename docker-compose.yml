@@ -1,0 +1,36 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: reqstack
+      MYSQL_USER: reqstack
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+    ports: ["127.0.0.1:${MYSQL_PORT:-33306}:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docs/reqstack.sql:/docker-entrypoint-initdb.d/01-reqstack.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 3s
+      retries: 40
+      timeout: 3s
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://reqstack:${MYSQL_PASSWORD}@mysql:3306/reqstack
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:?}
+      SECRETS_KEY: ${SECRETS_KEY:?}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:${PORT:-3100}}
+      HOST: 0.0.0.0
+    ports: ["127.0.0.1:${PORT:-3100}:3100"]
+    volumes: [attachments:/app/uploads]
+volumes:
+  mysql-data:
+  attachments:
