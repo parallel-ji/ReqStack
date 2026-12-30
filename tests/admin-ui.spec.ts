@@ -552,6 +552,56 @@ for (const width of [1440, 1280, 768, 390]) {
     expect(errors).toEqual([])
   })
 }
+test('缺少 randomUUID 时可录入、编辑、记进展和导入，重试复用同一标识', async ({ page }) => {
+  await mock(page, false, { detail: () => ({ canEdit: true, canProgress: true, canSeeInternal: true }) })
+  // 回环地址通常属于安全上下文，显式模拟内网 HTTP 页面的浏览器能力。
+  await page.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined }))
+  const keys: string[] = []
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && /\/requirements(?:\/5\/follow-ups|\/batch)?$/.test(req.url()))
+      keys.push(req.headers()['idempotency-key'])
+  })
+  await page.goto('/')
+  await page.route('**/api/v1/requirements', (route) =>
+    route.fulfill({ status: 503, json: { message: '请重试提交' } }), { times: 1 })
+  await page.getByRole('button', { name: '新增需求' }).click()
+  const modal = page.locator('.ant-modal:visible')
+  await modal.locator('#title').fill('内网录入')
+  const save = modal.getByRole('button', { name: '保存入池' })
+  await save.click()
+  await expect(page.getByText('请重试提交')).toBeVisible()
+  await save.click()
+  await expect(modal).toBeHidden()
+  expect(keys).toHaveLength(2)
+  expect(keys[0]).toBe(keys[1])
+
+  await page.goto('/requirements/5')
+  await page.locator('.detail').getByRole('button', { name: /编\s*辑/ }).click()
+  await modal.locator('#title').fill('内网编辑')
+  await modal.getByRole('button', { name: '保存修改' }).click()
+  await expect(modal).toBeHidden()
+  await page.getByRole('button', { name: '记进展', exact: true }).click()
+  await page.getByLabel('进展内容').fill('已完成内网验证')
+  await page.getByRole('button', { name: '保存进展' }).click()
+  await expect(page.getByText('进展已记录')).toBeVisible()
+
+  await page.goto('/all')
+  await page.route('**/api/v1/requirements/import', (route) =>
+    route.fulfill({ json: { data: [{ row: 2, item: { title: '内网导入' } }] } }),
+  )
+  await page.getByRole('button', { name: '批量导入' }).click()
+  await modal.locator('input[type=file]').setInputFiles({
+    name: '需求.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('预检样例'),
+  })
+  await modal.getByRole('button', { name: '导入有效行（1）' }).click()
+  await expect(modal).toBeHidden()
+  expect(keys).toHaveLength(4)
+  expect(new Set(keys).size).toBe(3)
+  for (const key of keys) expect(key).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
+})
+
 test('新增需求标题必填，提报人默认当前登录用户', async ({ page }) => {
   const updates = await mock(page)
   await page.goto('/')

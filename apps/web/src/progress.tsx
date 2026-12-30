@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { newUuid } from './uuid'
 import { App as AntApp, Button, Input, Space, Modal, Upload, Empty, Tag, Checkbox } from 'antd'
 import {
   Bell,
@@ -87,7 +88,7 @@ export function NextAction({ r }: { r: Row }) {
 
 const drafts = new Map<string, Row>()
 function blank() {
-  return { occurredOn: day(), content: '', files: [], notify: [], key: crypto.randomUUID() }
+  return { occurredOn: day(), content: '', files: [], notify: [], key: newUuid() }
 }
 export function Progress({ r }: { r: Row }) {
   const { message: toast } = AntApp.useApp()

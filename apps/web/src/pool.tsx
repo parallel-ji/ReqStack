@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { newUuid } from './uuid'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Button,
@@ -68,7 +69,7 @@ function Importer({ close }: { close: () => void }) {
     [analyze, setAnalyze] = useState(false)
   const [rows, set] = useState<Row[]>([]),
     [busy, wait] = useState(false),
-    [key] = useState(() => crypto.randomUUID())
+    [key] = useState(newUuid)
   const ok = rows.filter((r) => !r.error),
     bad = rows.filter((r) => r.error)
   function errors() {

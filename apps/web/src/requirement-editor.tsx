@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { newUuid } from './uuid'
 import dayjs, { type Dayjs } from 'dayjs'
 import { App, Button, DatePicker, Form, Input, Modal, Upload, type UploadFile, Alert, Tooltip } from 'antd'
 import { Business } from './ai'
@@ -345,7 +346,7 @@ export function Editor({ r, close }: { r: Row; close: () => void }) {
     }),
     [busy, wait] = useState(false),
     [files, setFiles] = useState<UploadFile[]>([])
-  const [key] = useState(() => crypto.randomUUID())
+  const [key] = useState(newUuid)
   const initial: Row = r.id
     ? {
         ...r,
