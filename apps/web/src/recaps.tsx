@@ -1,8 +1,21 @@
-import { useState } from 'react'
-import { Button, Empty, Input, Modal, Segmented, Select, Space, Switch, Tabs, Tag, message } from 'antd'
+import { useRef, useState, type ComponentRef } from 'react'
+import { App as AntApp, Button, Empty, Input, Modal, Segmented, Select, Space, Switch, Tabs, Tag } from 'antd'
 import { CalendarClock, Download, Sparkles } from 'lucide-react'
 import { day, Row } from '../../../packages/shared'
-import { Async, call, Control, display, download, fmt, qs, refresh, useApp, useData, Badge } from './common'
+import {
+  Async,
+  call,
+  Control,
+  copyText,
+  display,
+  download,
+  fmt,
+  qs,
+  refresh,
+  useApp,
+  useData,
+  Badge,
+} from './common'
 
 function period(name: string) {
   const d = new Date(day()),
@@ -204,6 +217,8 @@ function Recap({ done }: { done: () => void }) {
   )
 }
 function Draft({ r, close, again }: { r: Row; close: () => void; again: () => void }) {
+  const { message } = AntApp.useApp()
+  const editor = useRef<ComponentRef<typeof Input.TextArea>>(null)
   const [body, set] = useState(r.body),
     [busy, wait] = useState(false)
   return (
@@ -212,6 +227,7 @@ function Draft({ r, close, again }: { r: Row; close: () => void; again: () => vo
         私人草稿 · 第 {r.version} 版 · 取数于 {fmt(r.takenAt)}
       </p>
       <Input.TextArea
+        ref={editor}
         aria-label="报告正文"
         maxLength={1000000}
         autoSize={{ minRows: 12, maxRows: 20 }}
@@ -238,10 +254,21 @@ function Draft({ r, close, again }: { r: Row; close: () => void; again: () => vo
           保存修改
         </Button>
         <Button
+          disabled={!body}
           onClick={async () => {
-            await call('reports/' + r.id)
-            await navigator.clipboard.writeText(body)
-            message.success('已复制')
+            try {
+              await call('reports/' + r.id)
+            } catch {
+              // 接口层已提示错误，权限复核失败时不能复制正文。
+              return
+            }
+            if (!editor.current) return
+            if (await copyText(body)) {
+              message.success('已复制')
+            } else {
+              editor.current?.focus({ cursor: 'all', preventScroll: true })
+              message.warning('自动复制失败，请手动复制已选中的正文')
+            }
           }}
         >
           复制正文

@@ -1306,6 +1306,114 @@ test('状态预览、颜色同步及重置', async ({ page }) => {
   expect(updates[1].body.color).toBeNull()
 })
 
+test.describe('报告正文复制', () => {
+  const draft = '修改后尚未保存的正文\n第二行'
+  test.beforeEach(async ({ page }) => {
+    await mock(page)
+    const report = {
+      id: '7',
+      title: '内网周报',
+      version: 1,
+      state: 'READY',
+      body: '旧内容',
+      createdAt: new Date(),
+      takenAt: new Date(),
+      revisions: [],
+      sources: [],
+    }
+    await page.route('**/api/v1/recaps?*', (route) =>
+      route.fulfill({ json: { data: { items: [], counts: {}, takenAt: report.takenAt } } }),
+    )
+    await page.route('**/api/v1/reports', (route) => route.fulfill({ json: { data: [report] } }))
+    await page.route('**/api/v1/reports/7', (route) => route.fulfill({ json: { data: report } }))
+  })
+
+  async function openDraft(page: Page, origin = '') {
+    await page.goto(origin + '/recaps')
+    await page.getByRole('tab', { name: '我的报告' }).click()
+    await page.getByRole('button', { name: '查看草稿' }).click()
+    await page.getByLabel('报告正文').fill(draft)
+  }
+
+  test('内网 HTTP 页面没有 Clipboard API 时通过选区复制当前草稿', async ({ page, baseURL }) => {
+    // 用本机静态资源响应普通 HTTP 域名，避免回环地址被浏览器视为安全上下文。
+    await page.route('http://reqstack.test/**', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.startsWith('/api/')) return route.fallback()
+      await route.fulfill({ response: await page.request.get(new URL(url.pathname, baseURL).href) })
+    })
+    await openDraft(page, 'http://reqstack.test')
+    const fieldCount = await page.locator('body > textarea').count()
+    expect(await page.evaluate(() => [isSecureContext, typeof navigator.clipboard])).toEqual([
+      false,
+      'undefined',
+    ])
+    await page.evaluate(() => {
+      document.addEventListener(
+        'copy',
+        (event) => {
+          event.preventDefault()
+          const field = document.activeElement as HTMLTextAreaElement
+          document.body.dataset.copied = field.value.slice(field.selectionStart, field.selectionEnd)
+        },
+        { once: true },
+      )
+    })
+    await page.getByRole('button', { name: '复制正文' }).click()
+    await expect(page.getByText('已复制', { exact: true })).toBeVisible()
+    expect(await page.evaluate(() => document.body.dataset.copied)).toBe(draft)
+    await expect(page.locator('body > textarea')).toHaveCount(fieldCount)
+  })
+
+  test('优先使用 Clipboard API，报告权限复核失败时停止复制', async ({ page }) => {
+    const errors: Error[] = []
+    page.on('pageerror', (error) => errors.push(error))
+    await openDraft(page)
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (text) => {
+        document.body.dataset.copied = text
+      }
+    })
+    const copy = page.getByRole('button', { name: '复制正文' })
+    await page.route(
+      '**/api/v1/reports/7',
+      (route) => route.fulfill({ status: 403, json: { message: '报告权限已收回' } }),
+      { times: 1 },
+    )
+    await copy.click()
+    await expect(page.getByText('报告权限已收回')).toBeVisible()
+    expect(await page.evaluate(() => document.body.dataset.copied)).toBeUndefined()
+    await copy.click()
+    await expect(page.getByText('已复制', { exact: true })).toBeVisible()
+    expect(await page.evaluate(() => document.body.dataset.copied)).toBe(draft)
+    expect(errors).toEqual([])
+  })
+
+  test('剪贴板权限被拒绝且选区复制失败时，选中正文提示手动复制', async ({ page }) => {
+    await openDraft(page)
+    const fieldCount = await page.locator('body > textarea').count()
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => {
+        throw new DOMException('拒绝写入', 'NotAllowedError')
+      }
+      document.execCommand = (command) => {
+        document.body.dataset.command = command
+        return false
+      }
+    })
+    await page.getByRole('button', { name: '复制正文' }).click()
+    await expect(page.getByText('自动复制失败，请手动复制已选中的正文')).toBeVisible()
+    await expect(page.getByText('已复制', { exact: true })).toHaveCount(0)
+    await expect(page.locator('body')).toHaveAttribute('data-command', 'copy')
+    await expect(page.locator('body > textarea')).toHaveCount(fieldCount)
+    const editor = page.getByLabel('报告正文')
+    await expect(editor).toBeFocused()
+    expect(
+      await editor.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd)),
+    ).toBe(draft)
+  })
+})
+
 test('标签修改、密钥轮换与停用、日志复制', async ({ page, context }) => {
   const updates = await mock(page)
   await open(page, 'dict')

@@ -29,6 +29,35 @@ export const api = new ReqClient(
   },
 )
 export const call = api.request.bind(api)
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // 浏览器可能在权限被拒绝或用户激活过期时拒绝写入，继续尝试选区复制。
+  }
+
+  const previous = document.activeElement
+  const field = document.createElement('textarea')
+  field.value = text
+  field.readOnly = true
+  field.style.cssText = 'position:fixed;top:0;left:-9999px;opacity:0'
+  document.body.appendChild(field)
+  try {
+    field.focus({ preventScroll: true })
+    field.select()
+    return document.activeElement === field && document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    field.remove()
+    if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
+  }
+}
+
 export const qs = (q: Row) =>
   new URLSearchParams(
     Object.fromEntries(Object.entries(q).filter(([, v]) => v !== '' && v != null)),
