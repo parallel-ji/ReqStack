@@ -9,6 +9,7 @@ ReqStack 默认保留系统内置账号与角色管理体系，管理员可在�
 | `JWT_SECRET` | 本地会话签名密钥，至少 32 个字符 |
 | `ADMIN_PASSWORD` | 新装首次启动时创建管理员，12 至 64 个字符。重启不会重置密码或补建已删除账号 |
 | `PUBLIC_BASE_URL` | 浏览器可访问的对外根地址，用于生成登录回调地址和登录后回跳地址 |
+| `ALLOW_HTTP_AUTH_ENDPOINTS` | 默认 `false`。仅当值为小写 `true` 时允许 HTTP 认证端点，所有环境使用同一规则 |
 | `SECRETS_KEY` | 加密数据库内登录与 AI 平台密钥的主密钥，32 字节 hex 或 base64 |
 
 - `pnpm dev` 使用 5173 前端和 3100 后端，建议设置 `PUBLIC_BASE_URL=http://127.0.0.1:5173`。前端 Vite 会把 `/api` 代理到后端。
@@ -47,11 +48,24 @@ ReqStack 默认保留系统内置账号与角色管理体系，管理员可在�
 - 读取用户信息端点默认使用 `Authorization: Bearer <access_token>`；自建 SSO 如要求 `x-auth-token: <access_token>` 请求头，可将「用户信息认证方式」切换为 `x-auth-token`。
 - 按字段映射提取身份；默认映射支持点号路径读取嵌套字段。
 
-### 端点安全限制
+### 内网 HTTP 配置
 
-- 端点必须是无凭据、无查询参数、无片段的 HTTP(S) 地址。
-- 生产环境仅允许 `https://` 地址。
-- 非生产环境允许 `http://` 地址，便于内网或本机联调。
+默认要求 OAuth2、OIDC 身份提供方的地址使用 HTTPS，包括 OIDC 自动发现的端点。仅在可信隔离内网、身份提供方无法使用 HTTPS 时，才考虑以下配置。HTTP 无法加密或保护传输中的客户端密钥、授权码、令牌和用户信息。此开关未限制目标域名或 IP，也不会自动识别内网地址。
+
+**升级前先检查登录入口。** 如果已有 HTTP 统一登录，先验证本地管理员或其他可用的登录方式，再把开关加入原有 `.env`。未配置、值为 `false` 或其他无效值时，原有 HTTP 配置也会被拒绝。仅设置 `NODE_ENV=development` 不再放行。
+
+```dotenv
+# 身份提供方通过 HTTP 提供 OAuth2 或 OIDC 服务
+ALLOW_HTTP_AUTH_ENDPOINTS=true
+# 用户实际访问 ReqStack 的地址，请按部署环境替换
+PUBLIC_BASE_URL=http://reqstack.example.com:3100
+```
+
+1. 本机部署重启 API 进程。Docker Compose 部署执行 `docker compose up -d --build app`，让容器读取新配置。默认端口仅绑定回环地址，内网访问需另外配置反向代理或网络入口。
+2. 在「系统管理 → 登录方式」填写身份提供方的域名或 IP 地址。手动配置的端点仍禁止携带用户名、密码、查询参数或片段。按页面显示的回调地址在身份提供方登记，检查连接，并在独立浏览器会话中完成一次登录。
+3. 切回 HTTPS 时，先更新提供方地址并验证登录，再关闭开关并重启。此配置仅影响统一登录，不改变 AI 或 MCP 的访问规则。
+
+工作台访问协议与身份提供方协议可以不同。浏览器通过 HTTP 访问工作台时，若缺少 `crypto.randomUUID()`，系统会自动用 `crypto.getRandomValues()` 生成 UUID v4，供新增需求、批量导入和记进展时防止重复提交，无需开启此开关。
 
 ### 字段映射
 

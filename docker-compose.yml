@@ -28,6 +28,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?}
       SECRETS_KEY: ${SECRETS_KEY:?}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:${PORT:-3100}}
+      ALLOW_HTTP_AUTH_ENDPOINTS: ${ALLOW_HTTP_AUTH_ENDPOINTS:-false}
       HOST: 0.0.0.0
     ports: ["127.0.0.1:${PORT:-3100}:3100"]
     volumes: [attachments:/app/uploads]

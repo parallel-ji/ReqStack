@@ -93,6 +93,8 @@ flowchart TB
 准备 Node.js 24、pnpm 8.15.5 和 MySQL 8.0 或 8.4。获取仓库源码后，在项目根目录执行以下命令。
 
 > **已有实例**　如果已经在使用当前版本的 `reqstack_` 表，跳过建库、导入和配置生成，保留原有 `.env`、数据库及附件目录，从第 3 步开始。更新前请先[备份](docs/operations.md)。此流程不包含更早版本无前缀表的迁移。
+>
+> **使用 HTTP 统一登录的实例**　升级前请先在 `.env` 中设置 `ALLOW_HTTP_AUTH_ENDPOINTS=true` 并验证备用登录入口。所有环境现在默认要求认证端点使用 HTTPS，详见[内网 HTTP 配置](docs/auth.md#内网-http-配置)。
 
 ### 1. 导入一份 SQL
 
@@ -160,6 +162,7 @@ docker compose ps
 | `JWT_SECRET` | 会话签名密钥，至少 32 个字符 |
 | `SECRETS_KEY` | 加密登录、模型和 MCP 服务凭据的 32 字节密钥。恢复数据时保留原值 |
 | `PORT`、`PUBLIC_BASE_URL` | 服务端口和浏览器访问根地址。默认使用 3100，开发模式的浏览器地址为 `http://127.0.0.1:5173` |
+| `ALLOW_HTTP_AUTH_ENDPOINTS` | 默认 `false`。仅可信隔离内网可设为 `true`，允许 OAuth2 和 OIDC 使用明文 HTTP 认证端点。仅通过 HTTP 访问工作台无需开启 |
 | `UPLOAD_DIR` | 本机附件目录，默认 `./uploads` |
 | `MYSQL_PORT`、`MYSQL_PASSWORD`、`MYSQL_ROOT_PASSWORD` | Compose 的 MySQL 端口和首次建库凭据。已有卷不会随配置自动改密 |
 

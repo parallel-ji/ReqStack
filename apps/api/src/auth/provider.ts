@@ -3,22 +3,24 @@ import { ids, short } from '../core'
 
 export class AuthError extends Error {}
 
+export const allowHttpAuthEndpoints = () => process.env.ALLOW_HTTP_AUTH_ENDPOINTS === 'true'
+
 export const endpoint = (label: string) =>
   z
     .string()
     .trim()
     .max(512)
-    .url(`${label}地址格式不正确`)
     .superRefine((value, ctx) => {
       const issue = (message: string) =>
         ctx.addIssue({ code: z.ZodIssueCode.custom, message })
-      const url = new URL(value)
+      const url = URL.parse(value)
+      if (!url) return issue(`${label}地址格式不正确`)
       if (url.username || url.password) return issue(`${label}不能包含用户名或密码`)
       if (url.search || url.hash) return issue(`${label}不能包含查询参数或片段`)
       if (url.protocol === 'https:') return
       if (url.protocol === 'http:') {
-        if (process.env.NODE_ENV !== 'production') return
-        return issue(`${label}必须使用 HTTPS 地址`)
+        if (allowHttpAuthEndpoints()) return
+        return issue(`${label}必须使用 HTTPS 地址，可信内网可配置 ALLOW_HTTP_AUTH_ENDPOINTS=true`)
       }
       issue(`${label}仅支持 HTTP 或 HTTPS 地址`)
     })

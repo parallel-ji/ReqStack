@@ -19,6 +19,7 @@ it('生成的配置可连接 Compose 数据库，重复执行不覆盖密钥', (
     const env = parse(content)
     expect(content).not.toContain('replace_me')
     expect(new URL(env.DATABASE_URL).password).toBe(env.MYSQL_PASSWORD)
+    expect(env.ALLOW_HTTP_AUTH_ENDPOINTS).toBe('false')
     expect(env.ADMIN_PASSWORD.length).toBeGreaterThanOrEqual(12)
     expect(Buffer.from(env.SECRETS_KEY, 'base64')).toHaveLength(32)
     expect(generate().status).not.toBe(0)

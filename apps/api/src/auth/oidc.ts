@@ -3,11 +3,11 @@ import type { CustomFetchOptions } from 'openid-client'
 import { z } from 'zod'
 import {
   AuthError,
+  allowHttpAuthEndpoints,
   baseConfig,
   endpoint,
   mapIdentity,
   type AuthContext,
-  type CallbackContext,
   type LoginProviderAdapter,
 } from './provider'
 
@@ -25,9 +25,15 @@ export const oidcConfigSchema = baseConfig
   })
   .strict()
 
-function insecure(url: string) {
-  return url.startsWith('http://')
-}
+// 自动发现返回的地址也会用于浏览器跳转及服务端请求，包括连接检查时直接访问的 JWKS。
+const discoveredEndpoints = z.object({
+  issuer: endpoint('Issuer '),
+  authorization_endpoint: endpoint('授权端点'),
+  token_endpoint: endpoint('Token 端点'),
+  jwks_uri: endpoint('JWKS 地址'),
+  userinfo_endpoint: endpoint('用户信息端点').optional(),
+  end_session_endpoint: endpoint('注销端点').optional(),
+})
 
 function customFetch(transport: typeof fetch) {
   return (url: string, options: CustomFetchOptions) =>
@@ -49,7 +55,7 @@ async function configuration(ctx: AuthContext) {
       : client.ClientSecretBasic(secret)
     : client.None()
   const metadata = { redirect_uris: [ctx.redirectUri], response_types: ['code'] }
-  const options = ctx.transport ? { [client.customFetch]: customFetch(ctx.transport) } : undefined
+  const allowHttp = allowHttpAuthEndpoints()
   let config: client.Configuration
   if (c.authorizationEndpoint && c.tokenEndpoint && c.jwksUri) {
     const as: any = {
@@ -73,27 +79,19 @@ async function configuration(ctx: AuthContext) {
     }
     config = new client.Configuration(as, c.clientId, metadata, auth)
     if (ctx.transport) config[client.customFetch] = customFetch(ctx.transport)
+    if (allowHttp) client.allowInsecureRequests(config)
   } else {
-    config = await client.discovery(new URL(c.issuer), c.clientId, metadata, auth, options)
+    config = await client.discovery(new URL(c.issuer), c.clientId, metadata, auth, {
+      execute: allowHttp ? [client.allowInsecureRequests] : [],
+      ...(ctx.transport && { [client.customFetch]: customFetch(ctx.transport) }),
+    })
+    const parsed = discoveredEndpoints.safeParse(config.serverMetadata())
+    if (!parsed.success) throw new AuthError('OIDC 自动发现配置不正确：' + parsed.error.issues[0].message)
   }
-  if (
-    insecure(c.issuer) ||
-    insecure(c.authorizationEndpoint || '') ||
-    insecure(c.tokenEndpoint || '') ||
-    insecure(c.jwksUri || '') ||
-    insecure(c.userinfoEndpoint || '')
-  )
-    client.allowInsecureRequests(config)
+  // 明文令牌端点没有 TLS 服务器身份验证，另行校验 ID Token 签名。
+  const tokenEndpoint = config.serverMetadata().token_endpoint
+  if (tokenEndpoint && new URL(tokenEndpoint).protocol === 'http:') client.enableNonRepudiationChecks(config)
   return config
-}
-
-async function callbackConfiguration(ctx: CallbackContext) {
-  const c = ctx.config
-  const resolved = await configuration(ctx)
-  if (ctx.transport && !c.authorizationEndpoint) {
-    resolved[client.customFetch] = customFetch(ctx.transport)
-  }
-  return resolved
 }
 
 export const oidcProvider: LoginProviderAdapter = {
@@ -114,7 +112,7 @@ export const oidcProvider: LoginProviderAdapter = {
       .toString()
   },
   async complete(ctx) {
-    const config = await callbackConfiguration(ctx)
+    const config = await configuration(ctx)
     const tokens = await client.authorizationCodeGrant(config, new URL(ctx.callbackUrl), {
       pkceCodeVerifier: ctx.verifier,
       expectedState: ctx.state,

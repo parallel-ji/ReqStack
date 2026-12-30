@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { safeReturnTo } from '../apps/api/src/auth/service'
 import { oauth2Provider } from '../apps/api/src/auth/oauth2'
 import { oidcProvider } from '../apps/api/src/auth/oidc'
 import { AuthError, mapIdentity, type ClaimMapping } from '../apps/api/src/auth/provider'
 import { encryptSecret, decryptSecret, secretsReady } from '../apps/api/src/secrets'
+
+afterEach(() => vi.unstubAllEnvs())
 
 const mapping: ClaimMapping = {
   subject: 'sub',
@@ -103,6 +105,7 @@ describe('OAuth2 标准适配器', () => {
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
   })
   it('支持 x-auth-token 请求头并读取嵌套字段映射', async () => {
+    vi.stubEnv('ALLOW_HTTP_AUTH_ENDPOINTS', 'true')
     const seen: Record<string, string | null> = {}
     const transport: typeof fetch = async (input, init) => {
       if (String(input).endsWith('/token')) return Response.json({ access_token: 'at-x' })
@@ -286,43 +289,67 @@ describe('OAuth2 标准适配器', () => {
     const defaults = oauth2Provider.configSchema.parse(base)
     expect(defaults.provisioning.defaultRoles).toEqual(['SUBMITTER'])
   })
-  it('拒绝不安全的端点配置', () => {
-    const config = (authorizationEndpoint: string) => ({
-      ...oauthConfig,
-      authorizationEndpoint,
-      tokenEndpoint: 'https://idp.example.com/token',
-      userinfoEndpoint: 'https://idp.example.com/userinfo',
-    })
-    const old = process.env.NODE_ENV
-    try {
-      process.env.NODE_ENV = 'development'
-      expect(
-        oauth2Provider.configSchema.safeParse(config('http://idp.example.com/authorize')).success,
-      ).toBe(true)
-      process.env.NODE_ENV = 'production'
-      const insecure = oauth2Provider.configSchema.safeParse(
-        config('http://idp.example.com/authorize'),
-      )
-      expect(insecure.success).toBe(false)
-      if (!insecure.success)
-        expect(insecure.error.issues.map((i) => i.message).join('，')).toContain(
-          '授权端点必须使用 HTTPS 地址',
-        )
-      expect(
-        oauth2Provider.configSchema.safeParse(config('https://idp.example.com/authorize')).success,
-      ).toBe(true)
-    } finally {
-      if (old === undefined) delete process.env.NODE_ENV
-      else process.env.NODE_ENV = old
-    }
-    for (const url of [
-      'https://user:pass@idp.example.com/authorize',
-      'https://idp.example.com/authorize?client_id=x',
-      'https://idp.example.com/authorize#frag',
-    ]) {
-      expect(oauth2Provider.configSchema.safeParse(config(url)).success).toBe(false)
+})
+
+describe('统一登录 HTTP 开关', () => {
+  const http = 'http://sso.example.com'
+  const oauth = {
+    ...oauthConfig,
+    authorizationEndpoint: http + '/authorize',
+    tokenEndpoint: http + '/token',
+    userinfoEndpoint: http + '/userinfo',
+  }
+  const oidc = { ...oauthConfig, issuer: http }
+  it.each([undefined, 'production', 'development', 'test'])('NODE_ENV=%s 时仅 true 放行 HTTP', (env) => {
+    vi.stubEnv('NODE_ENV', env)
+    for (const value of [undefined, '', 'false', '1', 'invalid', 'true']) {
+      vi.stubEnv('ALLOW_HTTP_AUTH_ENDPOINTS', value)
+      expect(oauth2Provider.configSchema.safeParse(oauth).success).toBe(value === 'true')
+      expect(oidcProvider.configSchema.safeParse(oidc).success).toBe(value === 'true')
+      expect(oidcProvider.configSchema.safeParse({ ...oidc, issuer: 'https://idp.example.com' }).success).toBe(true)
     }
   })
+
+  it('开启后仍拒绝凭据、查询参数、片段、非法 URL 和其他协议', () => {
+    vi.stubEnv('ALLOW_HTTP_AUTH_ENDPOINTS', 'true')
+    for (const url of [
+      'http://user:pass@idp.example.com/authorize',
+      'https://idp.example.com/authorize?client_id=x',
+      'http://idp.example.com/authorize#frag',
+      'ftp://idp.example.com',
+      '无效地址',
+    ]) {
+      expect(oauth2Provider.configSchema.safeParse({ ...oauth, authorizationEndpoint: url }).success).toBe(false)
+      expect(oidcProvider.configSchema.safeParse({ ...oidc, endSessionEndpoint: url }).success).toBe(false)
+    }
+  })
+
+  it.each(['authorization_endpoint', 'token_endpoint', 'jwks_uri', 'userinfo_endpoint', 'end_session_endpoint'])(
+    'HTTPS 发现文档中的 HTTP %s 也受开关控制',
+    async (field) => {
+      const issuer = 'https://idp.example.com'
+      const metadata = {
+        issuer,
+        authorization_endpoint: issuer + '/authorize',
+        token_endpoint: issuer + '/token',
+        jwks_uri: issuer + '/jwks',
+        [field]: http + '/service',
+      }
+      const transport = vi.fn<typeof fetch>(async () => Response.json(metadata))
+      const ctx = {
+        config: oidcProvider.configSchema.parse({ ...oidc, issuer }),
+        redirectUri: 'http://reqstack.example.com/callback',
+        secret: null,
+        transport,
+      }
+      vi.stubEnv('ALLOW_HTTP_AUTH_ENDPOINTS', 'false')
+      await expect(oidcProvider.test(ctx)).rejects.toThrow('必须使用 HTTPS')
+      expect(transport).toHaveBeenCalledTimes(1)
+      vi.stubEnv('ALLOW_HTTP_AUTH_ENDPOINTS', 'true')
+      await expect(oidcProvider.test(ctx)).resolves.toContain('可访问')
+      expect(String(transport.mock.calls.at(-1)?.[0])).toBe(metadata.jwks_uri)
+    },
+  )
 })
 
 describe('OIDC 标准适配器', () => {
